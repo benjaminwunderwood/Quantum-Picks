@@ -1,0 +1,121 @@
+Create a new Android project called "Quantum Pick" with package com.quantumpick.lottery.
+
+Tech stack: Kotlin, Jetpack Compose, Material3, MVVM architecture.
+Min SDK 26, Target SDK 35, Gradle Kotlin DSL.
+
+PROJECT STRUCTURE:
+com.quantumpick.lottery/
+├── data/
+│   ├── model/
+│   │   ├── LotteryGame.kt          // Game config data class
+│   │   ├── GeneratedPick.kt        // Generated number set + metadata (Room @Entity)
+│   │   └── StatisticalFilters.kt   // Filter config per game
+│   ├── repository/
+│   │   ├── GameRepository.kt       // Game definitions + configs
+│   │   └── HistoryRepository.kt    // Room DB for saved picks
+│   └── db/
+│       ├── AppDatabase.kt          // Room database
+│       └── PickDao.kt              // Data access object
+├── domain/
+│   ├── NumberGenerator.kt          // Core generation + filter logic
+│   └── FilterEngine.kt             // Statistical filter implementations
+├── ui/
+│   ├── theme/
+│   │   ├── QuantumTheme.kt         // Colors, typography, shapes
+│   │   ├── Color.kt                // Color palette
+│   │   └── Type.kt                 // Orbitron + JetBrains Mono
+│   ├── screens/
+│   │   ├── HomeScreen.kt           // Game selector grid
+│   │   ├── GeneratorScreen.kt      // Ball reveal + generate
+│   │   ├── HistoryScreen.kt        // Saved picks list
+│   │   └── SettingsScreen.kt       // Filters toggle, pro upgrade
+│   ├── components/
+│   │   ├── LotteryBall.kt          // Animated ball composable
+│   │   ├── ParticleEffect.kt       // Quantum particle animation
+│   │   ├── GlowingCard.kt          // Card with glow border
+│   │   ├── GameCard.kt             // Home screen game tile
+│   │   └── FilterBadge.kt          // Active filter indicator
+│   └── viewmodel/
+│       ├── GeneratorViewModel.kt   // Generation state + logic
+│       └── HistoryViewModel.kt     // History list state
+├── ads/
+│   ├── AdManager.kt                // AdMob initialization + helpers
+│   └── RewardedAdHelper.kt         // Rewarded ad flow
+├── billing/
+│   └── BillingManager.kt           // Google Play Billing for pro
+├── navigation/
+│   └── NavGraph.kt                 // Compose Navigation routes
+└── QuantumPickApp.kt               // Application class
+
+DEPENDENCIES (build.gradle.kts app level):
+- Compose BOM 2024.12.01 (ui, material3, ui-tooling-preview)
+- androidx.activity:activity-compose:1.9.3
+- androidx.navigation:navigation-compose:2.8.5
+- Room 2.6.1 (runtime, ktx, compiler via KSP)
+- DataStore preferences 1.1.1
+- Google AdMob play-services-ads:23.6.0
+- Google Play Billing billing-ktx:7.1.1
+- Compose Google Fonts ui-text-google-fonts:1.7.6
+
+DATA MODEL - LotteryGame.kt:
+data class LotteryGame(
+    val id: String,              // "rolling_cash_5"
+    val name: String,            // "Rolling Cash 5"
+    val mainPool: IntRange,      // 1..39
+    val mainPickCount: Int,      // 5
+    val bonusPool: IntRange?,    // null or 1..26
+    val bonusPickCount: Int,     // 0 or 1
+    val jackpotOdds: String,     // "1:575,757"
+    val sumRange: IntRange,      // 75..125
+    val minGroups: Int,          // 3
+    val maxConsecutive: Int,     // 2
+    val icon: Int,               // drawable resource
+    val category: GameCategory   // OHIO, MULTISTATE, DAILY
+)
+
+enum class GameCategory { OHIO, MULTISTATE, DAILY }
+
+PRE-POPULATE GameRepository with these games:
+- Rolling Cash 5: pool 1-39, pick 5, no bonus, odds 1:575,757, sum 75-125, 3 groups, max 2 consecutive
+- Powerball: pool 1-69, pick 5, bonus 1-26, odds 1:292,201,338, sum 95-180, 4 groups, max 2 consecutive
+- Mega Millions: pool 1-70, pick 5, bonus 1-25, odds 1:302,575,350, sum 100-185, 4 groups, max 2 consecutive
+- Lucky for Life: pool 1-48, pick 5, bonus 1-18, odds 1:30,821,472, sum 85-155, 3 groups, max 2 consecutive
+- Cash4Life: pool 1-60, pick 5, bonus 1-4, odds 1:21,846,048, sum 100-200, 4 groups, max 2 consecutive
+- Classic Lotto OH: pool 1-49, pick 6, no bonus, odds 1:13,983,816, sum 100-196, 4 groups, max 2 consecutive
+- Pick 3: pool 0-9, pick 3, no bonus, odds 1:1,000 (no statistical filters - pure random)
+- Pick 4: pool 0-9, pick 4, no bonus, odds 1:10,000 (no statistical filters - pure random)
+- Pick 5: pool 0-9, pick 5, no bonus, odds 1:100,000 (no statistical filters - pure random)
+
+FILTER ENGINE - NumberGenerator generates random picks, FilterEngine validates them:
+1. Sum Range: sum of picked numbers must fall within game.sumRange
+2. Group Distribution: numbers span at least game.minGroups different groups (1-9, 10-19, 20-29, etc.)
+3. Anti-Popular: reject known popular sequences (1-2-3-4-5, evenly spaced, all under 31)
+4. Consecutive Cap: no more than game.maxConsecutive back-to-back numbers
+Retry up to 5000 attempts. Pick 3/4/5 skip all filters (digits 0-9 with repeats allowed).
+Free users get filters 1-2. Pro users get all 4.
+
+THEME (Color.kt):
+- QuantumBlack = #0A0A0F (background)
+- QuantumSurface = #111118 (cards)
+- QuantumBorder = #1A1A2E (borders)
+- QuantumGreen = #00FFAA (primary, buttons, balls)
+- QuantumGreenDark = #00CC88 (gradient end)
+- QuantumBlue = #00AAFF (secondary)
+- QuantumTextPrimary = #E0E0E0
+- QuantumTextSecondary = #888888
+- QuantumTextMuted = #444444
+- QuantumWarning = #AA8833
+
+Typography: Orbitron (headers, buttons, numbers) + JetBrains Mono (body, stats, labels). Bundle in res/font/.
+
+ANIMATIONS (GeneratorScreen):
+- Ball Reveal: scale 0→1.2→1.0 with rotation -180°→0°, staggered 250ms per ball. Spring spec dampingRatio=0.6, stiffness=300
+- Wavefunction Spinner: rotating circular indicator during generation, infiniteTransition LinearEasing
+- Particle Burst: 20 particles on generate with random position, animated opacity+translation via Canvas + LaunchedEffect
+- Glow Effect: card shadow cycling 20dp↔40dp blur, infiniteTransition tween 3000ms RepeatMode.Reverse
+- Background Grid: 40dp grid overlay at 4% opacity, static Canvas
+
+NAVIGATION: Bottom nav with 3 tabs: Home (game grid), History (saved picks), Settings.
+Home → tap game card → GeneratorScreen for that game.
+
+Start by building the full project scaffold with all files created (even if some are stubs), the theme fully implemented, and the NumberGenerator + FilterEngine fully working. Then build the GeneratorScreen with animations as the first complete screen.
